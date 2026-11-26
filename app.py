@@ -289,3 +289,5 @@ st.caption(
     "Educational prototype. Predictions are estimates "
     "and are not official property valuations."
 )
+st.subheader("Predicted House Price")
+output_box = st.empty()
