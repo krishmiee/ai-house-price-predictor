@@ -11,11 +11,12 @@ from sklearn.ensemble import RandomForestRegressor
 st.set_page_config(
     page_title="NestInsight | House Price Predictor",
     page_icon="🏡",
-    layout="centered"
+    layout="centered",
+    initial_sidebar_state="collapsed"
 )
 
 # ==========================================
-# FILE AND MODEL SETTINGS
+# FILE SETTINGS
 # ==========================================
 
 DATA_PATH = Path(__file__).parent / "house_price_dataset.xlsx"
@@ -30,13 +31,16 @@ FEATURES = [
 TARGET = "INR PRICE"
 
 # ==========================================
-# TRAIN MODEL FROM EXCEL DATASET
+# TRAIN AI MODEL
 # ==========================================
 
 @st.cache_resource
 def train_model(file_path):
 
-    data = pd.read_excel(file_path, engine="openpyxl")
+    data = pd.read_excel(
+        file_path,
+        engine="openpyxl"
+    )
 
     data.columns = data.columns.astype(str).str.strip()
 
@@ -48,16 +52,14 @@ def train_model(file_path):
     ]
 
     if missing_columns:
-        raise ValueError(
-            "Missing dataset columns: "
-            + ", ".join(missing_columns)
-        )
+        raise ValueError("Required dataset columns are missing.")
 
     data = data[required_columns].copy()
 
     for column in required_columns:
         data[column] = pd.to_numeric(
-            data[column], errors="coerce"
+            data[column],
+            errors="coerce"
         )
 
     data = data.dropna(subset=required_columns)
@@ -71,9 +73,7 @@ def train_model(file_path):
     ]
 
     if len(data) < 5:
-        raise ValueError(
-            "The dataset needs at least 5 valid records."
-        )
+        raise ValueError("Insufficient valid dataset records.")
 
     X = data[FEATURES]
     y = data[TARGET]
@@ -87,25 +87,33 @@ def train_model(file_path):
 
     model.fit(X, y)
 
-    return model, len(data)
+    return model
 
 
 # ==========================================
 # LOAD MODEL
 # ==========================================
 
-try:
-    with st.spinner("Preparing your AI prediction model..."):
-        model, total_records = train_model(str(DATA_PATH))
+if not DATA_PATH.exists():
+    st.error(
+        "The prediction system is temporarily unavailable. "
+        "Please try again later."
+    )
+    st.stop()
 
-except Exception as error:
-    st.error("Unable to prepare the prediction model.")
-    st.error(str(error))
+try:
+    model = train_model(str(DATA_PATH))
+
+except Exception:
+    st.error(
+        "The prediction system is temporarily unavailable. "
+        "Please try again later."
+    )
     st.stop()
 
 
 # ==========================================
-# CUSTOM WEBSITE DESIGN
+# WEBSITE DESIGN
 # ==========================================
 
 st.markdown("""
@@ -119,10 +127,30 @@ st.markdown("""
     );
 }
 
+header {
+    visibility: hidden;
+}
+
+#MainMenu {
+    visibility: hidden;
+}
+
+footer {
+    visibility: hidden;
+}
+
+[data-testid="stToolbar"] {
+    visibility: hidden;
+}
+
+[data-testid="stDecoration"] {
+    display: none;
+}
+
 .main .block-container {
     max-width: 850px;
     padding-top: 2rem;
-    padding-bottom: 3rem;
+    padding-bottom: 2rem;
 }
 
 .hero {
@@ -131,6 +159,7 @@ st.markdown("""
     border-radius: 20px;
     text-align: center;
     margin-bottom: 25px;
+    border: 1px solid #e2ebe4;
 }
 
 .hero h1 {
@@ -152,7 +181,17 @@ st.markdown("""
     margin-bottom: 12px;
 }
 
-div.stButton > button {
+div[data-testid="stNumberInput"] label {
+    color: #315c49;
+    font-weight: 600;
+}
+
+div[data-testid="stNumberInput"] input {
+    border-radius: 10px;
+}
+
+div.stButton > button,
+div.stFormSubmitButton > button {
     width: 100%;
     background: #315c49;
     color: white;
@@ -163,7 +202,8 @@ div.stButton > button {
     border: none;
 }
 
-div.stButton > button:hover {
+div.stButton > button:hover,
+div.stFormSubmitButton > button:hover {
     background: #244735;
     color: white;
 }
@@ -174,13 +214,13 @@ div.stButton > button:hover {
     border-radius: 16px;
     padding: 25px;
     text-align: center;
-    min-height: 75px;
     margin-top: 10px;
 }
 
 .result-label {
     color: #718278;
     font-size: 14px;
+    font-weight: 500;
 }
 
 .result-price {
@@ -223,7 +263,9 @@ st.markdown("""
 # ==========================================
 
 st.markdown(
-    '<div class="section-title">Enter Your Property Details</div>',
+    '<div class="section-title">'
+    'Enter Your Property Details'
+    '</div>',
     unsafe_allow_html=True
 )
 
@@ -271,35 +313,23 @@ with st.form("house_prediction_form"):
     )
 
     predict_clicked = st.form_submit_button(
-        "Predict House Price"
+        "Predict House Price",
+        use_container_width=True
     )
 
 
 # ==========================================
-# OUTPUT BOX
+# PREDICTION OUTPUT
 # ==========================================
 
 st.markdown(
-    '<div class="section-title">Predicted House Price</div>',
+    '<div class="section-title">'
+    'Predicted House Price'
+    '</div>',
     unsafe_allow_html=True
 )
 
 output_box = st.empty()
-
-if not predict_clicked:
-
-    output_box.markdown("""
-    <div class="result-box">
-        <div class="result-label">
-            Your predicted price will appear here
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-
-# ==========================================
-# GENERATE PREDICTION
-# ==========================================
 
 if predict_clicked:
 
@@ -315,53 +345,46 @@ if predict_clicked:
         )
 
         if prediction <= 0:
-            raise ValueError(
-                "The model generated an invalid price."
-            )
+            raise ValueError("Invalid prediction.")
 
         formatted_price = (
             "₹" + format(round(prediction), ",")
         )
 
-        output_box.markdown(f"""
-        <div class="result-box">
+        output_box.markdown(
+            f"""
+            <div class="result-box">
 
-            <div class="result-label">
-                YOUR ESTIMATED HOUSE PRICE
+                <div class="result-label">
+                    YOUR ESTIMATED HOUSE PRICE
+                </div>
+
+                <div class="result-price">
+                    {formatted_price}
+                </div>
+
             </div>
-
-            <div class="result-price">
-                {formatted_price}
-            </div>
-
-        </div>
-        """, unsafe_allow_html=True)
-
-        st.success(
-            "Your house price prediction is ready!"
+            """,
+            unsafe_allow_html=True
         )
 
-    except Exception as error:
+    except Exception:
 
-        st.error("Prediction could not be generated.")
-        st.caption(str(error))
+        output_box.error(
+            "Unable to generate the prediction. Please try again."
+        )
 
+else:
 
-# ==========================================
-# MODEL INFORMATION
-# ==========================================
+    output_box.markdown("""
+    <div class="result-box">
 
-if total_records < 100:
-    st.warning(
-        f"The current dataset contains only "
-        f"{total_records} valid records. "
-        "Predictions are experimental and may not "
-        "generalize accurately to real properties."
-    )
+        <div class="result-label">
+            Your predicted price will appear here
+        </div>
 
-st.caption(
-    f"AI model trained using {total_records:,} dataset records."
-)
+    </div>
+    """, unsafe_allow_html=True)
 
 
 # ==========================================
