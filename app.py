@@ -1,88 +1,131 @@
 
 import streamlit as st
 import pandas as pd
-from pathlib import Path
 from sklearn.ensemble import RandomForestRegressor
+from pathlib import Path
 
-# ==========================================
-# NESTINSIGHT - AI HOUSE PRICE PREDICTOR
-# ==========================================
+# ---------------- PAGE SETTINGS ----------------
 
 st.set_page_config(
-    page_title="NestInsight | House Price Predictor",
+    page_title="NestInsight",
     page_icon="🏡",
-    layout="centered",
-    initial_sidebar_state="collapsed"
+    layout="centered"
 )
 
-# ==========================================
-# FILE SETTINGS
-# ==========================================
+# ---------------- CUSTOM DESIGN ----------------
 
-DATA_PATH = Path(__file__).parent / "house_price_dataset.xlsx"
+st.markdown("""
+<style>
+.stApp {
+    background-color: #f8f5f0;
+}
 
-FEATURES = [
-    "Area sqFt",
-    "Bedrooms",
-    "Bathrooms",
-    "Balconies"
-]
+h1 {
+    color: #725746;
+    text-align: center;
+    font-size: 42px;
+}
 
-TARGET = "INR PRICE"
+.subtitle {
+    text-align: center;
+    color: #8b7765;
+    font-size: 17px;
+    margin-bottom: 30px;
+}
 
-# ==========================================
-# TRAIN AI MODEL
-# ==========================================
+.stButton > button {
+    background-color: #98765b;
+    color: white;
+    border-radius: 10px;
+    border: none;
+    height: 45px;
+    width: 100%;
+    font-size: 17px;
+}
+
+.stButton > button:hover {
+    background-color: #725746;
+    color: white;
+}
+
+.result-box {
+    background-color: #eee5da;
+    padding: 22px;
+    border-radius: 14px;
+    text-align: center;
+    margin-top: 25px;
+}
+
+.result-heading {
+    color: #725746;
+    font-size: 17px;
+    font-weight: bold;
+}
+
+.result-value {
+    color: #60442f;
+    font-size: 30px;
+    font-weight: bold;
+    margin-top: 8px;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# ---------------- WEBSITE HEADING ----------------
+
+st.title("🏡 NestInsight")
+
+st.markdown(
+    '<div class="subtitle">Smart Living. Intelligent Pricing.</div>',
+    unsafe_allow_html=True
+)
+
+st.write("### Enter Your Property Details")
+
+# ---------------- LOAD DATASET ----------------
 
 @st.cache_resource
-def train_model(file_path):
+def train_model():
 
-    data = pd.read_excel(
-        file_path,
-        engine="openpyxl"
-    )
+    file_path = Path(__file__).parent / "house_price_dataset.xlsx"
 
-    data.columns = data.columns.astype(str).str.strip()
+    if not file_path.exists():
+        raise FileNotFoundError("Dataset file not found.")
 
-    required_columns = FEATURES + [TARGET]
+    df = pd.read_excel(file_path, engine="openpyxl")
 
-    missing_columns = [
-        col for col in required_columns
-        if col not in data.columns
+    required_columns = [
+        "Area sqFt",
+        "Bedrooms",
+        "Bathrooms",
+        "Balconies",
+        "INR PRICE"
     ]
-
-    if missing_columns:
-        raise ValueError("Required dataset columns are missing.")
-
-    data = data[required_columns].copy()
 
     for column in required_columns:
-        data[column] = pd.to_numeric(
-            data[column],
-            errors="coerce"
-        )
+        if column not in df.columns:
+            raise ValueError("Required dataset columns are missing.")
 
-    data = data.dropna(subset=required_columns)
+    df = df[required_columns].copy()
 
-    data = data[
-        (data["Area sqFt"] > 0) &
-        (data["Bedrooms"] > 0) &
-        (data["Bathrooms"] > 0) &
-        (data["Balconies"] >= 0) &
-        (data["INR PRICE"] > 0)
-    ]
+    for column in required_columns:
+        df[column] = pd.to_numeric(df[column], errors="coerce")
 
-    if len(data) < 5:
-        raise ValueError("Insufficient valid dataset records.")
+    df = df.dropna()
+    df = df[(df["Area sqFt"] > 0) & (df["INR PRICE"] > 0)]
 
-    X = data[FEATURES]
-    y = data[TARGET]
+    X = df[[
+        "Area sqFt",
+        "Bedrooms",
+        "Bathrooms",
+        "Balconies"
+    ]]
+
+    y = df["INR PRICE"]
 
     model = RandomForestRegressor(
-        n_estimators=200,
-        random_state=42,
-        n_jobs=-1,
-        min_samples_leaf=1
+        n_estimators=100,
+        random_state=42
     )
 
     model.fit(X, y)
@@ -90,219 +133,35 @@ def train_model(file_path):
     return model
 
 
-# ==========================================
-# LOAD MODEL
-# ==========================================
+# ---------------- PROPERTY INPUTS ----------------
 
-if not DATA_PATH.exists():
-    st.error(
-        "The prediction system is temporarily unavailable. "
-        "Please try again later."
-    )
-    st.stop()
+col1, col2 = st.columns(2)
 
-try:
-    model = train_model(str(DATA_PATH))
-
-except Exception:
-    st.error(
-        "The prediction system is temporarily unavailable. "
-        "Please try again later."
-    )
-    st.stop()
-
-
-# ==========================================
-# WEBSITE DESIGN
-# ==========================================
-
-st.markdown("""
-<style>
-
-.stApp {
-    background: linear-gradient(
-        135deg,
-        #f5f8f5,
-        #edf3ef
-    );
-}
-
-header {
-    visibility: hidden;
-}
-
-#MainMenu {
-    visibility: hidden;
-}
-
-footer {
-    visibility: hidden;
-}
-
-[data-testid="stToolbar"] {
-    visibility: hidden;
-}
-
-[data-testid="stDecoration"] {
-    display: none;
-}
-
-.main .block-container {
-    max-width: 850px;
-    padding-top: 2rem;
-    padding-bottom: 2rem;
-}
-
-.hero {
-    background: white;
-    padding: 30px 20px;
-    border-radius: 20px;
-    text-align: center;
-    margin-bottom: 25px;
-    border: 1px solid #e2ebe4;
-}
-
-.hero h1 {
-    color: #244b3b;
-    font-size: 42px;
-    margin-bottom: 5px;
-}
-
-.hero p {
-    color: #718278;
-    font-size: 15px;
-}
-
-.section-title {
-    color: #244b3b;
-    font-size: 23px;
-    font-weight: 700;
-    margin-top: 20px;
-    margin-bottom: 12px;
-}
-
-div[data-testid="stNumberInput"] label {
-    color: #315c49;
-    font-weight: 600;
-}
-
-div[data-testid="stNumberInput"] input {
-    border-radius: 10px;
-}
-
-div.stButton > button,
-div.stFormSubmitButton > button {
-    width: 100%;
-    background: #315c49;
-    color: white;
-    border-radius: 12px;
-    height: 52px;
-    font-size: 17px;
-    font-weight: 600;
-    border: none;
-}
-
-div.stButton > button:hover,
-div.stFormSubmitButton > button:hover {
-    background: #244735;
-    color: white;
-}
-
-.result-box {
-    background: white;
-    border: 1px solid #dce8df;
-    border-radius: 16px;
-    padding: 25px;
-    text-align: center;
-    margin-top: 10px;
-}
-
-.result-label {
-    color: #718278;
-    font-size: 14px;
-    font-weight: 500;
-}
-
-.result-price {
-    color: #244b3b;
-    font-size: 34px;
-    font-weight: bold;
-    margin-top: 10px;
-}
-
-.footer {
-    text-align: center;
-    color: #87958c;
-    font-size: 12px;
-    padding: 25px 0;
-}
-
-</style>
-""", unsafe_allow_html=True)
-
-
-# ==========================================
-# WEBSITE HEADER
-# ==========================================
-
-st.markdown("""
-<div class="hero">
-
-    <h1>🏡 NestInsight</h1>
-
-    <p>Smart Living. Intelligent Pricing.</p>
-
-    <p>AI-Powered House Price Prediction</p>
-
-</div>
-""", unsafe_allow_html=True)
-
-
-# ==========================================
-# PROPERTY INPUT SECTION
-# ==========================================
-
-st.markdown(
-    '<div class="section-title">'
-    'Enter Your Property Details'
-    '</div>',
-    unsafe_allow_html=True
-)
-
-st.write(
-    "Enter your property information below "
-    "to estimate its price."
-)
-
-with st.form("house_prediction_form"):
-
+with col1:
     area = st.number_input(
-        "Area (sq.ft)",
-        min_value=1.0,
-        max_value=100000.0,
-        value=1200.0,
-        step=50.0
+        "Area (sq ft)",
+        min_value=100,
+        max_value=100000,
+        value=1000,
+        step=100
     )
 
-    col1, col2 = st.columns(2)
+    bedrooms = st.number_input(
+        "Bedrooms",
+        min_value=1,
+        max_value=20,
+        value=2,
+        step=1
+    )
 
-    with col1:
-        bedrooms = st.number_input(
-            "Bedrooms",
-            min_value=1,
-            max_value=20,
-            value=2,
-            step=1
-        )
-
-    with col2:
-        bathrooms = st.number_input(
-            "Bathrooms",
-            min_value=1,
-            max_value=20,
-            value=2,
-            step=1
-        )
+with col2:
+    bathrooms = st.number_input(
+        "Bathrooms",
+        min_value=1,
+        max_value=20,
+        value=2,
+        step=1
+    )
 
     balconies = st.number_input(
         "Balconies",
@@ -312,93 +171,55 @@ with st.form("house_prediction_form"):
         step=1
     )
 
-    predict_clicked = st.form_submit_button(
-        "Predict House Price",
-        use_container_width=True
-    )
+# ---------------- PREDICTION ----------------
 
-
-# ==========================================
-# PREDICTION OUTPUT
-# ==========================================
-
-st.markdown(
-    '<div class="section-title">'
-    'Predicted House Price'
-    '</div>',
-    unsafe_allow_html=True
-)
-
-output_box = st.empty()
-
-if predict_clicked:
+if st.button("Predict House Price"):
 
     try:
+        model = train_model()
 
-        input_data = pd.DataFrame(
-            [[area, bedrooms, bathrooms, balconies]],
-            columns=FEATURES
-        )
+        input_data = pd.DataFrame([{
+            "Area sqFt": area,
+            "Bedrooms": bedrooms,
+            "Bathrooms": bathrooms,
+            "Balconies": balconies
+        }])
 
-        prediction = float(
-            model.predict(input_data)[0]
-        )
+        prediction = model.predict(input_data)[0]
 
-        if prediction <= 0:
-            raise ValueError("Invalid prediction.")
-
-        formatted_price = (
-            "₹" + format(round(prediction), ",")
-        )
-
-        output_box.markdown(
+        st.markdown(
             f"""
             <div class="result-box">
-
-                <div class="result-label">
+                <div class="result-heading">
                     YOUR ESTIMATED HOUSE PRICE
                 </div>
-
-                <div class="result-price">
-                    {formatted_price}
+                <div class="result-value">
+                    ₹{prediction:,.0f}
                 </div>
-
             </div>
             """,
             unsafe_allow_html=True
         )
 
-    except Exception:
-
-        output_box.error(
-            "Unable to generate the prediction. Please try again."
+    except FileNotFoundError:
+        st.error(
+            "Dataset file not found. Please check that "
+            "house_price_dataset.xlsx is uploaded to GitHub."
         )
 
-else:
+    except Exception:
+        st.error(
+            "Something went wrong while predicting. "
+            "Please check your dataset and try again."
+        )
 
-    output_box.markdown("""
-    <div class="result-box">
+# ---------------- FOOTER ----------------
 
-        <div class="result-label">
-            Your predicted price will appear here
-        </div>
+st.markdown("---")
 
-    </div>
-    """, unsafe_allow_html=True)
-
-
-# ==========================================
-# FOOTER
-# ==========================================
-
-st.markdown("""
-<div class="footer">
-
-    NestInsight | AI House Price Predictor
-
-    <br>
-
-    Intelligent Property Estimation
-
-</div>
-""", unsafe_allow_html=True)
+st.markdown(
+    "<p style='text-align:center; color:#98765b;'>"
+    "NestInsight | AI-Powered House Price Prediction"
+    "</p>",
+    unsafe_allow_html=True
+)
